@@ -1,0 +1,13 @@
+node_modules
+web/node_modules
+web/dist
+.env
+.pglite
+*.log
+.env.local
+.neon
+.claude/
+.agents/
+# local agent notes
+web/AGENTS.md
+web/GEMINI.md

@@ -1,0 +1,11 @@
+**/node_modules
+web/dist
+.env
+.pglite
+*.log
+.env.local
+.claude
+.neon
+web/AGENTS.md
+web/GEMINI.md
+evals/results*.json.bak

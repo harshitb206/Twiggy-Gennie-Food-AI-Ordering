@@ -1,0 +1,29 @@
+import { exportJWK, generateKeyPair, createLocalJWKSet, SignJWT } from 'jose';
+import { beforeAll, expect, test } from 'vitest';
+import { verifyGoogle } from '../src/services/google.js';
+import { expectCode, setup } from './helpers.js';
+
+let S: Awaited<ReturnType<typeof setup>>;
+beforeAll(async () => { S = await setup(); }, 180_000);
+
+test('only a token Google signed for this app, with a verified email, is accepted', async () => {
+  const google = await generateKeyPair('RS256'), attacker = await generateKeyPair('RS256');
+  const keys = createLocalJWKSet({ keys: [await exportJWK(google.publicKey)] });
+  const sign = (claims: object, key = google.privateKey, aud = 'our-app') => new SignJWT({ email: 'a@x.dev', email_verified: true, ...claims })
+    .setProtectedHeader({ alg: 'RS256' }).setIssuer('https://accounts.google.com').setAudience(aud).setExpirationTime('5m').sign(key);
+  expect((await verifyGoogle(await sign({}), 'our-app', keys)).email).toBe('a@x.dev');
+  for (const bad of [await sign({}, attacker.privateKey), await sign({}, google.privateKey, 'other-app'), await sign({ email_verified: false }), 'junk'])
+    await expectCode(verifyGoogle(bad, 'our-app', keys), 'BAD_CREDENTIALS');
+});
+
+test('a new Google user must state a diet, and a password account is never taken over', async () => {
+  const g = { email: `g${Date.now()}@x.dev`, name: 'G' };
+  await expectCode(S.auth.googleLogin(g, {}), 'PROFILE_REQUIRED');
+  const first = await S.auth.googleLogin(g, { diet: 'veg', allergens: ['peanut'], city: 'Bengaluru' });
+  const again = await S.auth.googleLogin(g, {});
+  expect(again.user.id).toBe(first.user.id);
+  expect(again.user.allergens).toEqual(['peanut']);
+  const email = `p${Date.now()}@x.dev`;
+  await S.auth.signup({ email, password: 'longenough1', city: 'Bengaluru', diet: 'veg' });
+  await expectCode(S.auth.googleLogin({ email }, {}), 'USE_PASSWORD');
+});
