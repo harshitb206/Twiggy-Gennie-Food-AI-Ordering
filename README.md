@@ -183,7 +183,7 @@ evals/             run.ts (intents), trust.ts
 tests/             kernel, commerce, mcp, trust, llm-path
 ```
 
-See `ARCHITECTURE.md` for the design and the reasoning behind it. Tests: `npm test` (53 tests).
+See `ARCHITECTURE.md` for the design and the reasoning behind it. Tests: `npm test` (56 tests).
 
 ## Bonus features included
 
