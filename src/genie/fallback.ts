@@ -12,12 +12,16 @@ export class FallbackBrain implements Brain {
 
   async step(args: Parameters<Brain['step']>[0]): Promise<LlmResult> {
     if (this.failed) return this.backup.step(args);
-    let streamed = false;
+    let shown = 0;
     try {
-      return await this.primary.step({ ...args, onText: (d) => { streamed = true; args.onText(d); } });
+      return await this.primary.step({
+        ...args,
+        onText: (d) => { shown += d.length; args.onText(d); },
+        onRetract: args.onRetract && ((n) => { shown -= n; args.onRetract!(n); }),
+      });
     } catch (e: any) {
       // a cancelled request is not a failure, and a half-written reply cannot be taken back
-      if (args.signal?.aborted || streamed) throw e;
+      if (args.signal?.aborted || shown > 0) throw e;
       this.failed = true;
       const reason = String(e?.message ?? e).replace(/\s+/g, ' ').slice(0, 200);
       console.warn(`model unavailable, using the rule-based brain: ${reason}`);

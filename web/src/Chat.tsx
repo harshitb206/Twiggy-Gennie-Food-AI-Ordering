@@ -63,6 +63,7 @@ export function Chat({ profileVersion, user, onCart, onOrder, hostile, setHostil
           case 'conversation': conv.current = e.id; setBrain(e.brain); break;
           case 'turn': patchBot((b) => { b.contract = e.contract; b.clarify = e.clarify; }); break;
           case 'text': reply += e.delta; patchBot((b) => { b.text += e.delta; }); break;
+          case 'retract': reply = reply.slice(0, -e.chars); patchBot((b) => { b.text = b.text.slice(0, -e.chars); }); break;
           case 'tool_call': patchBot((b) => { b.tools.push({ id: e.id, name: e.name, args: e.args, injected: e.injected }); }); break;
           case 'tool_result': patchBot((b) => { const t = b.tools.find((x) => x.id === e.id); if (t) t.result = e; }); break;
           case 'cart': onCart(e.cart); break;

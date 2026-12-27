@@ -343,3 +343,24 @@ html, body { overflow-x: clip; }
 .profile .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 620px) { .who-btn { padding-right: 3px; font-size: 0; gap: 0; } }
 @media (max-width: 620px) { .row2 { flex-wrap: wrap; white-space: normal; overflow-x: visible; } }
+
+/* ---------- narrow phones ---------- */
+.auth { grid-template-columns: minmax(0, 1fr); }
+.auth .card { min-width: 0; justify-self: center; }
+.auth .f, .auth .f > * { min-width: 0; }
+.auth .f { grid-template-columns: minmax(0, 1fr); }
+.auth .f input, .auth .f select { width: 100%; min-width: 0; }
+@media (min-width: 900px) { .auth { grid-template-columns: minmax(0, 420px) minmax(0, 440px); } }
+@media (max-width: 420px) { .auth { padding: 14px; } .auth .card { padding: 18px; box-shadow: 4px 4px 0 var(--ink); } .auth h1 { font-size: 32px; } }
+
+/* ---------- change password ---------- */
+.pw-change { margin-top: 16px; border-top: 1.5px solid var(--ink); padding-top: 12px; }
+.pw-change summary { cursor: pointer; font-weight: 600; }
+.pw-change .f { margin-top: 10px; }
+.pw-change .show { display: flex; align-items: center; gap: 7px; }
+.pw-change .ok { color: var(--leaf); font-size: 13.5px; }
+
+/* ---------- dishes on an order card ---------- */
+.track .dishes { list-style: none; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px dashed var(--ink-3); font-size: 13.5px; display: grid; gap: 3px; }
+.track .dishes li { display: flex; justify-content: space-between; gap: 12px; }
+.track .dishes b { font-weight: 600; white-space: nowrap; }

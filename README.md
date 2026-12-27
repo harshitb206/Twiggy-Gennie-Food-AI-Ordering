@@ -14,6 +14,14 @@ that every MCP tool, REST route and agent action goes through. Open `/#trust` on
 
 ## Try it
 
+**Live:** https://twiggy-genie-01mi.onrender.com (MCP endpoint: `/mcp`). It runs on a free instance that sleeps when idle, so the first
+request can take about a minute.
+
+```bash
+curl -s -X POST https://twiggy-genie-01mi.onrender.com/api/eval/token -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
 ```bash
 npm install && npm run web:build   # once
 npm start                          # http://localhost:8787  (embedded Postgres via PGlite, no setup)
@@ -151,6 +159,10 @@ Email and password login always works. To add "Continue with Google", create an 
 add your site's origin (and `http://localhost:8787`) as an authorised JavaScript origin, and set `GOOGLE_CLIENT_ID`. New users still state diet and
 allergies first, and Google sign-in never merges into an existing password account.
 
+**Forgot password?** (on the log-in form, when Google sign-in is set up): type a new password and confirm with the Google account of the same
+email. This signs the account out everywhere else. For an address that is not a Google account, the operator can run
+`node --env-file=.env scripts/reset-password.mjs you@example.com`.
+
 ## Deploy
 
 Docker (works on Render, Fly, Railway, any container host): `Dockerfile` builds the web app and runs the server. `render.yaml` is included.
@@ -195,7 +207,7 @@ Spoken orders go through the same consent and policy gates as typed ones.
 
 ## Profile and visuals
 
-The **Profile** button in the header edits name, city, diet, allergies, budget and address with no new login. The safety kernel reads the profile on every request, so a change applies at once and any order preview made under the old profile can no longer be confirmed. The logo returns to the start screen. The 3D food (Three.js, built from primitives, loaded as a separate chunk) is decorative and switched off or frozen when the system asks for reduced motion.
+The **Profile** button in the header edits name, city, diet, allergies, budget and address with no new login. The safety kernel reads the profile on every request, so a change applies at once and any order preview made under the old profile can no longer be confirmed. Email accounts can also change their password there (the current one is required, and other browser sessions are signed out). The logo returns to the start screen. The 3D food (Three.js, built from primitives, loaded as a separate chunk) is decorative and switched off or frozen when the system asks for reduced motion.
 
 ## Agent stack
 

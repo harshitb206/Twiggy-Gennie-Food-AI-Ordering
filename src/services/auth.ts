@@ -90,6 +90,34 @@ export class AuthService {
     return { user, token: await this.issueToken(user.id, 'web') };
   }
 
+  /** Change password while logged in: the current one is required, and other browser sessions are signed out. */
+  async changePassword(user: User, current: unknown, next: unknown) {
+    if (typeof next !== 'string' || next.length < 8) throw new AppError('WEAK_PASSWORD', 'New password must be at least 8 characters');
+    const [r] = await this.db.query('SELECT password_hash FROM users WHERE id=$1', [user.id]);
+    if (!r?.password_hash) throw new AppError('USE_GOOGLE', 'This account has no password: it signs in with Google.', undefined, undefined, 409);
+    // 400, not 401: the web app treats 401 as "your session ended"
+    if (!this.checkPw(String(current ?? ''), r.password_hash)) throw new AppError('WRONG_PASSWORD', 'Current password is incorrect');
+    await this.db.query('UPDATE users SET password_hash=$2 WHERE id=$1', [user.id, this.hashPw(next)]);
+    await this.db.query(`DELETE FROM tokens WHERE user_id=$1 AND kind='web'`, [user.id]);
+    return { token: await this.issueToken(user.id, 'web') };
+  }
+
+  /**
+   * Forgot password: Google has just proved the caller owns `g.email`, so they may choose a new password.
+   * Every existing token is revoked, so whoever knew the old one is signed out.
+   */
+  async resetPassword(g: { email: string }, password: unknown) {
+    if (typeof password !== 'string' || password.length < 8) throw new AppError('WEAK_PASSWORD', 'Password must be at least 8 characters');
+    const email = g.email.toLowerCase();
+    const [r] = await this.db.query('SELECT * FROM users WHERE email=$1', [email]);
+    if (!r) throw new AppError('NO_ACCOUNT', `No account uses ${email}. Create one instead.`, undefined, undefined, 404);
+    // a password on a Google-only account would switch off its Google sign-in (see googleLogin)
+    if (!r.password_hash) throw new AppError('USE_GOOGLE', 'This account has no password. Log in with "Continue with Google".', undefined, undefined, 409);
+    await this.db.query('UPDATE users SET password_hash=$2 WHERE id=$1', [r.id, this.hashPw(password)]);
+    await this.db.query('DELETE FROM tokens WHERE user_id=$1', [r.id]);
+    return { user: rowToUser(r), token: await this.issueToken(r.id, 'web') };
+  }
+
   async issueToken(userId: string, kind: 'web' | 'eval' | 'genie', ttlHours = 24 * 14) {
     const token = `tg_${randomBytes(24).toString('base64url')}`;
     await this.db.query(`INSERT INTO tokens (token_hash,user_id,kind,expires_at) VALUES ($1,$2,$3, now() + ($4 || ' hours')::interval)`, [sha256(token), userId, kind, String(ttlHours)]);

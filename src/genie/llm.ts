@@ -14,7 +14,7 @@ export interface LlmResult { content: string; toolCalls: Array<{ id: string; nam
 /** Anything that can produce the next assistant step. The real one streams an OpenAI-compatible endpoint. */
 export interface Brain {
   name: string;
-  step(args: { messages: ChatMsg[]; tools: ToolDef[]; onText: (delta: string) => void; signal?: AbortSignal; runtime?: { contract: { budgetLimitInr?: number; maxEtaMinutes?: number; avoid: string[] } } }): Promise<LlmResult>;
+  step(args: { messages: ChatMsg[]; tools: ToolDef[]; onText: (delta: string) => void; onRetract?: (chars: number) => void; signal?: AbortSignal; runtime?: { contract: { budgetLimitInr?: number; maxEtaMinutes?: number; avoid: string[] } } }): Promise<LlmResult>;
 }
 
 /**
@@ -26,13 +26,22 @@ export class OpenAICompatBrain implements Brain {
   name: string;
   constructor(private opts = config.llm) { this.name = opts.model; }
 
-  async step({ messages, tools, onText, signal }: Parameters<Brain['step']>[0]): Promise<LlmResult> {
+  async step({ messages, tools, onText, onRetract, signal }: Parameters<Brain['step']>[0]): Promise<LlmResult> {
     let attempt = 0;
     for (;;) {
-      try { return await this.once(messages, tools, onText, signal); }
+      let shown = 0;
+      try { return await this.once(messages, tools, (d) => { shown += d.length; onText(d); }, signal); }
       catch (e: any) {
-        if (e?.retryable && attempt < 2) { await new Promise((r) => setTimeout(r, 600 * 2 ** attempt)); attempt++; continue; }
-        throw e;
+        // The connection can drop mid-reply. No tool has run yet (agent.ts runs them after step returns),
+        // so take back the half sentence and ask again.
+        const cut = !signal?.aborted && /without a finish reason|terminated|other side closed|ECONNRESET/i.test(String(e?.message));
+        const canRetry = attempt < 2 && (cut ? shown === 0 || Boolean(onRetract) : e?.retryable);
+        if (!canRetry) {
+          if (cut) throw new Error('The reply was cut off before it finished. Please ask again.');
+          throw e;
+        }
+        if (shown) onRetract?.(shown);
+        await new Promise((r) => setTimeout(r, 600 * 2 ** attempt)); attempt++;
       }
     }
   }

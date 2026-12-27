@@ -11,7 +11,8 @@ export type GEvent =
   | { type: 'order'; order: any }
   | { type: 'done'; usage: { input: number; output: number }; cost_usd: number; ms: number; tool_calls: number; steps: number }
   | { type: 'error'; message: string }
-  | { type: 'fallback'; message: string };
+  | { type: 'fallback'; message: string }
+  | { type: 'retract'; chars: number };
 
 const KEY = 'twiggy.token';
 export const getToken = () => localStorage.getItem(KEY);

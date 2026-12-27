@@ -20,7 +20,10 @@ export function Tracker({ order: initial, onCancel }: { order: any; onCancel?: (
   return (
     <div className="track">
       <h3>{o.restaurant?.name}</h3>
-      <div className="mono" style={{ fontSize: 12, color: 'var(--ink-3)' }}>{o.order_id} · ₹{o.total_inr}</div>
+      <div className="mono" style={{ fontSize: 12, color: 'var(--ink-3)' }}>{o.order_id} · ₹{o.total_inr}{o.placed_at && ` · ${new Date(o.placed_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`}</div>
+      <ul className="dishes" aria-label="Dishes ordered">
+        {o.items?.map((i: any) => <li key={i.dish_id}><span>{i.quantity} × {i.name}</span><b>₹{i.unit_price_inr * i.quantity}</b></li>)}
+      </ul>
       <div className="road">
         <div className="line-bg" /><div className="line-fg" style={{ width: `${pct}%` }} />
         {STAGES.map((s, i) => <div key={s} className={`st ${i <= idx && !cancelled ? 'on' : ''}`} style={{ left: `${(i / (STAGES.length - 1)) * 100}%` }} />)}

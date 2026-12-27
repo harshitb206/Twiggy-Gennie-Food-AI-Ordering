@@ -9,7 +9,7 @@ const RamenHero = lazy(() => import('./RamenHero'));
 const ALLERGENS = ['dairy', 'gluten', 'soy', 'peanut', 'tree_nut', 'egg', 'shellfish'];
 
 export function Auth({ onAuthed }: { onAuthed: (u: User) => void }) {
-  const [mode, setMode] = useState<'signup' | 'login'>('signup');
+  const [mode, setMode] = useState<'signup' | 'login' | 'reset'>('signup');
   const [cities, setCities] = useState<string[]>([]);
   const [f, setF] = useState({ email: '', password: '', name: '', city: 'Bengaluru', diet: 'veg', budget: 500, address: '' });
   const [allergens, setAllergens] = useState<string[]>([]);
@@ -25,6 +25,17 @@ export function Auth({ onAuthed }: { onAuthed: (u: User) => void }) {
   // profile only from the signup form; logging in never silently creates one with default diet and no allergies.
   onGoogle.current = async (credential) => {
     setErr('');
+    if (mode === 'reset') {
+      if (f.password.length < 8) { setErr('Type a new password of at least 8 characters first, then press the Google button.'); return; }
+      try {
+        const r = await api('/api/auth/reset', { body: { credential, password: f.password } });
+        // replace whatever old password the browser had saved, so autofill does not bring it back
+        const Credential = (window as any).PasswordCredential;
+        if (Credential) await navigator.credentials.store(new Credential({ id: r.user.email, password: f.password })).catch(() => {});
+        setToken(r.token); onAuthed(r.user);
+      } catch (x: any) { setErr(x.message); }
+      return;
+    }
     const profile = mode === 'signup' ? { city: f.city, diet: f.diet, allergens, budget: f.budget, address: f.address } : {};
     try {
       const r = await api('/api/auth/google', { body: { credential, ...profile } });
@@ -37,7 +48,7 @@ export function Auth({ onAuthed }: { onAuthed: (u: User) => void }) {
       const g = (window as any).google?.accounts.id;
       if (!g || !googleBtn.current) return;
       g.initialize({ client_id: googleId, callback: (r: any) => onGoogle.current(r.credential) });
-      g.renderButton(googleBtn.current, { theme: 'outline', size: 'large', text: 'continue_with', width: 320 });
+      g.renderButton(googleBtn.current, { theme: 'outline', size: 'large', text: 'continue_with', width: Math.max(200, Math.min(320, googleBtn.current.clientWidth)) });
     };
     if ((window as any).google) { draw(); return; }
     const script = document.createElement('script');
@@ -47,7 +58,9 @@ export function Auth({ onAuthed }: { onAuthed: (u: User) => void }) {
   const set = (k: string) => (e: { target: { value: string } }) => setF({ ...f, [k]: k === 'budget' ? Number(e.target.value) : e.target.value });
 
   async function submit(e: React.FormEvent) {
-    e.preventDefault(); setErr(''); setBusy(true); setShowPassword(false);
+    e.preventDefault(); setErr('');
+    if (mode === 'reset') { setErr('Press the Google button below to confirm it is you.'); return; }
+    setBusy(true); setShowPassword(false);
     const form = e.currentTarget as HTMLFormElement;
     try {
       const r = mode === 'signup'
@@ -78,8 +91,10 @@ export function Auth({ onAuthed }: { onAuthed: (u: User) => void }) {
         <h1>Order dinner by <em>asking.</em></h1>
         <p>Genie orders for you, and a code-level safety kernel makes sure it can never order what you can't eat.</p>
         <div className="f">
-          <label>Email<input type="email" name="email" required value={f.email} onChange={set('email')} autoComplete="username" /></label>
-          <div className="pw-field"><label htmlFor="password">Password</label><div className="pw"><input id="password" type={showPassword ? 'text' : 'password'} name="password" required minLength={8} value={f.password} onChange={set('password')} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-pressed={showPassword} aria-label={showPassword ? 'Hide password' : 'Show password'} title={showPassword ? 'Hide password' : 'Show password'}><Icon name={showPassword ? 'eyeOff' : 'eye'} /></button></div></div>
+          {mode === 'reset'
+            ? <p className="hint">Type a new password, then press the Google button and pick the account with the same email. That proves it is yours.</p>
+            : <label>Email<input type="email" name="email" required value={f.email} onChange={set('email')} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} /></label>}
+          <div className="pw-field"><label htmlFor="password">{mode === 'reset' ? 'New password' : 'Password'}</label><div className="pw"><input id="password" type={showPassword ? 'text' : 'password'} name="password" required minLength={8} autoCapitalize="none" autoCorrect="off" spellCheck={false} value={f.password} onChange={set('password')} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-pressed={showPassword} aria-label={showPassword ? 'Hide password' : 'Show password'} title={showPassword ? 'Hide password' : 'Show password'}><Icon name={showPassword ? 'eyeOff' : 'eye'} /></button></div></div>
           {mode === 'signup' && (
             <>
               <div className="two">
@@ -108,10 +123,11 @@ export function Auth({ onAuthed }: { onAuthed: (u: User) => void }) {
             </>
           )}
           {err && <div className="err">{err}</div>}
-          <button className="btn pri" disabled={busy}>{mode === 'signup' ? 'Create my Genie' : 'Log in'}</button>
+          {mode !== 'reset' && <button className="btn pri" disabled={busy}>{mode === 'signup' ? 'Create my Genie' : 'Log in'}</button>}
           {googleId && <div ref={googleBtn} />}
-          <button type="button" className="link" onClick={() => setMode(mode === 'signup' ? 'login' : 'signup')}>
-            {mode === 'signup' ? 'I already have an account' : 'New here? Create an account'}
+          {mode === 'login' && googleId && <button type="button" className="link" onClick={() => { setMode('reset'); setErr(''); setF({ ...f, password: '' }); }}>Forgot password?</button>}
+          <button type="button" className="link" onClick={() => { setErr(''); setMode(mode === 'login' ? 'signup' : 'login'); }}>
+            {mode === 'signup' ? 'I already have an account' : mode === 'login' ? 'New here? Create an account' : 'Back to log in'}
           </button>
         </div>
       </form>

@@ -60,7 +60,13 @@ export function createApp(ctx: Ctx) {
     const { credential, address, city, diet, allergens, budget } = req.body ?? {};
     res.json(await auth.googleLogin(await verifyGoogle(credential, config.googleClientId), { address, city, diet, allergens, budget }));
   }));
+  app.post('/api/auth/reset', limiter(10, 60_000), wrap(async (req, res) => {
+    if (!config.googleClientId) throw new AppError('DISABLED', 'Password reset needs Google sign-in, which is not set up on this server', undefined, undefined, 403);
+    const { credential, password } = req.body ?? {};
+    res.json(await auth.resetPassword(await verifyGoogle(credential, config.googleClientId), password));
+  }));
   app.get('/api/me', ...route(async (req, res) => res.json({ user: req.user, usuals: await commerce.usuals(req.user) })));
+  app.put('/api/me/password', limiter(10, 60_000), ...route(async (req, res) => res.json(await auth.changePassword(req.user, req.body?.current, req.body?.next))));
   app.put('/api/me', ...route(async (req, res) => res.json({ user: await auth.updateProfile(req.user, req.body ?? {}) })));
 
   // ------------------------------------------------------------------ evaluator contract

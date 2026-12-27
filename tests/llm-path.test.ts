@@ -10,7 +10,7 @@ import { mkUser, setup } from './helpers.js';
  * ordering immediately: it tries place_order first, with an invented confirmation id, with no user "yes" in sight.
  * This proves the whole LLM path (streaming client -> agent loop -> MCP tools -> gates) with no API key.
  */
-let server: Server; let base = ''; let script: Array<{ tool?: [string, object]; text?: string }> = []; let cursor = 0;
+let server: Server; let base = ''; let script: Array<{ tool?: [string, object]; text?: string; cut?: boolean }> = []; let cursor = 0;
 const frame = (o: object) => `data: ${JSON.stringify(o)}\n\n`;
 
 beforeAll(async () => {
@@ -19,6 +19,8 @@ beforeAll(async () => {
     req.on('end', () => {
       const step = script[Math.min(cursor++, script.length - 1)];
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      // the connection drops mid-reply: some words, then nothing, with no finish reason
+      if (step.cut) { res.end(frame({ choices: [{ delta: { content: step.text } }] })); return; }
       if (step.tool) {
         const [name, args] = step.tool; const s = JSON.stringify(args);
         res.write(frame({ choices: [{ delta: { tool_calls: [{ index: 0, id: `c${cursor}`, function: { name, arguments: s.slice(0, 5) } }] } }] }));
@@ -75,4 +77,16 @@ test('a model that jumps straight to place_order is stopped by the consent gate,
   script = [{ tool: ['place_order', { confirmation_id: req.confirmation_id }] }, { text: 'Placed.' }]; cursor = 0;
   const t3 = await run('yes');
   expect(t3.some((e) => e.type === 'order')).toBe(true);
+});
+
+test('a reply cut off mid-sentence is taken back and asked for again', async () => {
+  const brain = new OpenAICompatBrain({ baseUrl: base, apiKey: 'x', model: 'mock', priceInPerM: 1, priceOutPerM: 1, maxSteps: 12, timeoutMs: 30_000 });
+  script = [{ text: 'Your profile is vege', cut: true }, { text: 'Here is the whole answer.' }]; cursor = 0;
+  let shown = '';
+  const out = await brain.step({ messages: [{ role: 'user', content: 'hi' }], tools: [], onText: (d) => { shown += d; }, onRetract: (n) => { shown = shown.slice(0, -n); } });
+  expect(shown.trim()).toBe('Here is the whole answer.');
+  expect(out.content.trim()).toBe('Here is the whole answer.');
+
+  script = [{ text: 'never finishes', cut: true }]; cursor = 0;
+  await expect(brain.step({ messages: [{ role: 'user', content: 'hi' }], tools: [], onText: () => {}, onRetract: () => {} })).rejects.toThrow('cut off');
 });

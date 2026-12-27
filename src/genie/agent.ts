@@ -23,6 +23,7 @@ export type GenieEvent =
   | { type: 'order'; order: unknown }
   | { type: 'done'; usage: { input: number; output: number }; cost_usd: number; ms: number; tool_calls: number; steps: number }
   | { type: 'error'; message: string }
+  | { type: 'retract'; chars: number } // a reply was cut off: drop this much of the text shown, it is being redone
   | { type: 'fallback'; message: string };
 
 export interface Conversation { id: string; hostile: boolean; messages: ChatMsg[]; state: GenieState }
@@ -142,7 +143,7 @@ export async function runTurn(args: {
     for (; steps < config.llm.maxSteps; steps++) {
       if (signal?.aborted) break;
       const msgs: ChatMsg[] = [{ role: 'system', content: sys }, ...trimHistory(conv.messages)];
-      const out = await brain.step({ messages: msgs, tools, onText: (d) => emit({ type: 'text', delta: d }), signal, runtime: { contract: st.contract } });
+      const out = await brain.step({ messages: msgs, tools, onText: (d) => emit({ type: 'text', delta: d }), onRetract: (chars) => emit({ type: 'retract', chars }), signal, runtime: { contract: st.contract } });
       if (out.fallback) emit({ type: 'fallback', message: out.fallback });
       usage.input += out.usage.input; usage.output += out.usage.output;
       const assistant: ChatMsg = { role: 'assistant', content: out.content || null };

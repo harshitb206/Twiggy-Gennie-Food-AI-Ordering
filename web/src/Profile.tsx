@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, type User } from './api';
+import { api, setToken, type User } from './api';
 
 const ALLERGENS = ['dairy', 'gluten', 'soy', 'peanut', 'tree_nut', 'egg', 'shellfish'];
 
@@ -15,6 +15,22 @@ export function Profile({ user, onSaved, onClose }: { user: User; onSaved: (u: U
     dialog.current?.showModal();
     api('/api/meta').then((m) => setCities(m.cities)).catch(() => {});
   }, []);
+  const [pw, setPw] = useState({ current: '', next: '' });
+  const [show, setShow] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  async function changePassword(e: React.FormEvent) {
+    e.preventDefault(); setNote(null);
+    try {
+      const r = await api<{ token: string }>('/api/me/password', { method: 'PUT', body: pw });
+      setToken(r.token);
+      // replace the password the browser had saved, so autofill does not offer the old one
+      const Credential = (window as any).PasswordCredential;
+      if (Credential && user.email) await navigator.credentials.store(new Credential({ id: user.email, password: pw.next })).catch(() => {});
+      setPw({ current: '', next: '' });
+      setNote({ ok: true, text: 'Password changed.' });
+    } catch (x: any) { setNote({ ok: false, text: x.message }); }
+  }
+  const secret = { type: show ? 'text' : 'password', required: true, autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } as const;
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: k === 'budget' ? Number(e.target.value) : e.target.value });
 
   async function save(e: React.FormEvent) {
@@ -53,6 +69,18 @@ export function Profile({ user, onSaved, onClose }: { user: User; onSaved: (u: U
           <button type="button" className="btn" onClick={() => dialog.current?.close()}>Cancel</button>
         </div>
       </form>
+      {user.email && (
+        <details className="pw-change">
+          <summary>Change password</summary>
+          <form className="f" onSubmit={changePassword}>
+            <label>Current password<input {...secret} autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></label>
+            <label>New password<input {...secret} minLength={8} autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></label>
+            <label className="show"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show passwords</label>
+            {note && <div className={note.ok ? 'ok' : 'err'} role="status">{note.text}</div>}
+            <button className="btn">Update password</button>
+          </form>
+        </details>
+      )}
     </dialog>
   );
 }
