@@ -11,3 +11,7 @@ web/dist
 # local agent notes
 web/AGENTS.md
 web/GEMINI.md
+
+.vercel
+.env*
+!.env.example

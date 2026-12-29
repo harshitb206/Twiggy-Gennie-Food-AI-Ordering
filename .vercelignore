@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.neon
+.pglite
+.claude
+.agents
+*.log
+node_modules
+**/node_modules
+web/dist

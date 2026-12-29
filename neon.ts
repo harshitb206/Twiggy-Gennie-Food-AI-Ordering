@@ -4,7 +4,7 @@ export default defineConfig({
   // Declare your Neon services here
   preview: {
     // browser origins that may open a live query; run `neon deploy --update-existing` after changing
-    realtime: { allowedOrigins: ['http://localhost:8787', 'http://localhost:5173', 'https://twiggy-genie-01mi.onrender.com'] },
+    realtime: { allowedOrigins: ['http://localhost:8787', 'http://localhost:5173', 'https://twiggy-genie-01mi.onrender.com', 'https://twiggy-genie-phi-six.vercel.app'] },
   },
   auth: false,
   // Branch policy: per-branch tuning
